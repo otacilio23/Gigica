@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JOGO DA FORCA GIGICA DO VOVÔ</title>
+
+<style>
+body{
+    margin:0;
+    background: linear-gradient(135deg,#6a11cb,#2575fc);
+    font-family: Arial, Helvetica, sans-serif;
+    text-align:center;
+    color:white;
+}
+
+h1{
+    font-size:28px;
+    margin-top:15px;
+    color:yellow;
+    text-shadow:2px 2px 6px black;
+}
+
+select{
+    padding:8px;
+    font-size:16px;
+    border-radius:8px;
+    border:none;
+    margin:10px;
+}
+
+#palavra{
+    font-size:36px;
+    letter-spacing:10px;
+    margin:20px;
+    font-weight:bold;
+}
+
+#letras{
+    max-width:500px;
+    margin:auto;
+}
+
+#letras button{
+    margin:4px;
+    padding:10px;
+    width:40px;
+    font-size:16px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    background:#ffcc00;
+    font-weight:bold;
+    border-radius:8px;
+}
+
+#letras button:hover{
+    background:#ff6600;
+    color:white;
+}
+
+#info{
+    font-size:18px;
+    margin:15px;
+    line-height:1.8;
+}
+
+.azul{
+    color:blue;
+    font-weight:bold;
+    font-size:36px; /* 2x maior */
+}
+
+.vermelho{
+    color:red;
+    font-weight:bold;
+    font-size:18px;
+}
+
+#mensagem{
+    font-size:22px;
+    margin:15px;
+    font-weight:bold;
+}
+
+#novo{
+    padding:10px 20px;
+    font-size:18px;
+    background:red;
+    color:white;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    margin-bottom:20px;
+}
+
+canvas{
+    background:white;
+    border-radius:10px;
+    margin-top:15px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎮 JOGO DA FORCA – GIGICA DO VOVÔ 🎮</h1>
+
+<select id="nivel">
+    <option value="facil">Fácil</option>
+    <option value="medio">Médio</option>
+    <option value="dificil">Difícil</option>
+</select>
+
+<div id="palavra"></div>
+
+<canvas id="forca" width="200" height="250"></canvas>
+
+<div id="info">
+⏱ Tempo: <span id="tempo">0</span>s <br>
+
+Letras Erradas:
+<span id="pontosErrados" class="vermelho">0</span><br>
+
+Letras Certas:
+<span id="pontosCertos" class="azul">100%</span>
+</div>
+
+<div id="letras"></div>
+<div id="mensagem"></div>
+
+<button id="novo">Novo Jogo</button>
+
+<script>
+
+// PALAVRAS
+const facil = [
+"CASA","BOLA","GATO","PATO","FADA","SAPO","MESA","LUZ","DADO","FLOR"
+];
+
+const medio = [
+"ESCOLA","FAMILIA","JANELA","CADEIRA","COMPUTADOR","TELEFONE"
+];
+
+const dificil = [
+"PARALELEPIPEDO","INCONSTITUCIONAL","ESTERNOCLEIDOMASTOIDEO"
+];
+
+// VARIÁVEIS
+let palavra = "";
+let exibida = [];
+let erros = 0;
+let pontosErrados = 0;
+let pontosCertos = 100;
+let bloqueado = false;
+let tempo = 0;
+let cronometro;
+
+// SOM
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function somAcerto(){
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.value = 900;
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.15);
+}
+
+function somErro(){
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = "square";
+    osc.frequency.value = 200;
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.3);
+}
+
+// CANVAS
+const canvas = document.getElementById("forca");
+const ctx = canvas.getContext("2d");
+
+function desenharBase(){
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.moveTo(10,240);
+    ctx.lineTo(190,240);
+
+    ctx.moveTo(50,240);
+    ctx.lineTo(50,20);
+
+    ctx.lineTo(120,20);
+    ctx.lineTo(120,40);
+
+    ctx.stroke();
+}
+
+function desenharForca(){
+    ctx.clearRect(0,0,200,250);
+    desenharBase();
+
+    if(erros>0){
+        ctx.beginPath();
+        ctx.arc(120,55,15,0,Math.PI*2);
+        ctx.stroke();
+    }
+
+    if(erros>1){
+        ctx.beginPath();
+        ctx.moveTo(120,70);
+        ctx.lineTo(120,130);
+        ctx.stroke();
+    }
+
+    if(erros>2){
+        ctx.beginPath();
+        ctx.moveTo(120,80);
+        ctx.lineTo(100,110);
+        ctx.stroke();
+    }
+
+    if(erros>3){
+        ctx.beginPath();
+        ctx.moveTo(120,80);
+        ctx.lineTo(140,110);
+        ctx.stroke();
+    }
+
+    if(erros>4){
+        ctx.beginPath();
+        ctx.moveTo(120,130);
+        ctx.lineTo(100,170);
+        ctx.stroke();
+    }
+
+    if(erros>5){
+        ctx.beginPath();
+        ctx.moveTo(120,130);
+        ctx.lineTo(140,170);
+        ctx.stroke();
+    }
+
+    if(erros>6){
+        ctx.beginPath();
+        ctx.arc(115,50,2,0,Math.PI*2);
+        ctx.stroke();
+    }
+
+    if(erros>7){
+        ctx.beginPath();
+        ctx.arc(125,50,2,0,Math.PI*2);
+        ctx.stroke();
+    }
+}
+
+// TEMPO
+function iniciarCronometro(){
+    tempo = 0;
+    document.getElementById("tempo").innerText = tempo;
+
+    clearInterval(cronometro);
+
+    cronometro = setInterval(()=>{
+        tempo++;
+        document.getElementById("tempo").innerText = tempo;
+    },1000);
+}
+
+function pararCronometro(){
+    clearInterval(cronometro);
+}
+
+// INICIAR
+function iniciar(){
+    const nivel = document.getElementById("nivel").value;
+    const lista = nivel === "facil" ? facil : nivel === "medio" ? medio : dificil;
+
+    palavra = lista[Math.floor(Math.random() * lista.length)];
+    exibida = Array(palavra.length).fill("_");
+
+    erros = 0;
+    pontosErrados = 0;
+    pontosCertos = 100;
+    bloqueado = false;
+
+    document.getElementById("mensagem").innerHTML = "";
+
+    criarTeclado();
+    atualizarTela();
+    desenharForca();
+    iniciarCronometro();
+}
+
+// ATUALIZAR
+function atualizarTela(){
+    document.getElementById("palavra").innerHTML = exibida.join(" ");
+
+    // total 100% dividido pela quantidade de letras restantes
+    const letrasRestantes = exibida.filter(l => l === "_").length;
+
+    if(letrasRestantes > 0){
+        pontosCertos = Math.round((100 / palavra.length) * (palavra.length - letrasRestantes));
+    } else {
+        pontosCertos = 100;
+    }
+
+    document.getElementById("pontosErrados").innerHTML = pontosErrados;
+    document.getElementById("pontosCertos").innerHTML = pontosCertos + "%";
+}
+
+// TECLADO
+function criarTeclado(){
+    const letrasDiv = document.getElementById("letras");
+    letrasDiv.innerHTML = "";
+
+    for(let i=65; i<=90; i++){
+        const btn = document.createElement("button");
+
+        btn.innerHTML = String.fromCharCode(i);
+        btn.onclick = ()=> verificar(btn.innerHTML, btn);
+
+        letrasDiv.appendChild(btn);
+    }
+}
+
+// VERIFICAR
+function verificar(letra, botao){
+    if(bloqueado) return;
+
+    botao.disabled = true;
+
+    if(palavra.includes(letra)){
+        somAcerto();
+
+        for(let i=0; i<palavra.length; i++){
+            if(palavra[i] === letra){
+                exibida[i] = letra;
+            }
+        }
+
+    } else {
+        erros++;
+        pontosErrados++;
+        somErro();
+    }
+
+    desenharForca();
+    atualizarTela();
+
+    if(!exibida.includes("_")){
+        document.getElementById("mensagem").innerHTML = "🎉 VOCÊ VENCEU!";
+        bloqueado = true;
+        pararCronometro();
+    }
+
+    if(erros >= 8){
+        document.getElementById("mensagem").innerHTML =
+            "❌ VOCÊ PERDEU! Palavra: " + palavra;
+
+        bloqueado = true;
+        pararCronometro();
+    }
+}
+
+document.getElementById("novo").onclick = iniciar;
+
+iniciar();
+
+</script>
+
+</body>
+</html>
